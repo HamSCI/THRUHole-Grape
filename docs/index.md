@@ -2,8 +2,6 @@
 layout: home
 ---
 
-# Welcome to THRUHole-Grape!
-
 The THRUHole-Grape project is developing a through-hole version of the Grape receiver, making this HamSCI hardware platform more accessible for hands-on learning, experimentation, and education.
 
 By using through-hole components, the project aims to provide an approachable hardware platform for students, educators, amateur radio operators, and anyone interested in learning more about radio technology.
