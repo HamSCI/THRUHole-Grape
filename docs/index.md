@@ -6,7 +6,7 @@ The THRUHole-Grape project is developing a through-hole version of the Grape rec
 
 By using through-hole components, the project aims to provide an approachable hardware platform for students, educators, amateur radio operators, and anyone interested in learning more about radio technology.
 
-![THRUHole-Grape completed hardware](../finished_project.jpg.avif)
+![Screenshot](finished_project.jpg.avif)](../finished_project.jpg.avif)
 
 ## About the Project
 
