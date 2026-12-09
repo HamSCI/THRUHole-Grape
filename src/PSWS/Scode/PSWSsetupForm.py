@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Grape Personal Space Weather Station (PSWS) Setup - form version
+Grape1 Personal Space Weather Station (PSWS) Setup - form version
 
 Form-based conversion of PSWSsetupV1_04.py (original by jcgibbons N8OBJ).
 
@@ -16,6 +16,7 @@ Leave a field empty and press Save to keep its existing value
 """
 
 import os
+import re
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -75,6 +76,43 @@ def write_line(path, text):
     with open(path, 'w') as f:
         f.write(text + '\n')
     os.chmod(path, 0o764)
+
+
+def metadata_text(s):
+    """The station metadata block, from a dict of saved values (the keys of
+    load_station_info() plus 'beacon').  It is shown in the form's lower box and saved
+    to PSWSinfo<node>.txt."""
+    lines = [
+        '#######################################',
+        '# MetaData for Grape Gen 1 Station',
+        '#',
+        f"# Station Node Number      {s['node']}",
+        f"# Callsign                 {s['call']}",
+        f"# Grid Square              {s['grid']}",
+        f"# Lat, Long, Elv           {s['lat']}, {s['lon']}, {s['elev']}",
+        f"# City State               {s['city']}",
+        f"# Radio1                   {s['radio']}",
+        f"# Radio1ID                 {s['radioid']}",
+        f"# Antenna                  {s['ant']}",
+        f"# Frequency Standard       {s['freq']}",
+        f"# WWV Beacon Frequency     {s['beaconfreq']}",
+        f"# System Info              {s['sys']}",
+        '#',
+        f"# Beacon Now Decoded       {s['beacon']}",
+        '#',
+        '#######################################',
+    ]
+    # Optional extra metadata file
+    if os.path.exists(META_PATH):
+        with open(META_PATH, 'r') as f:
+            lines += ['# ' + f.readline().rstrip('\r\n'), '# ',
+                      '#######################################']
+    return '\n'.join(lines)
+
+
+def metadata_path(node):
+    """~/PSWS/Sinfo/PSWSinfo<node>.txt, e.g. PSWSinfoN0000033.txt."""
+    return INFO_DIR + 'PSWSinfo' + re.sub(r'[^A-Za-z0-9_-]', '_', node) + '.txt'
 
 
 def read_line(path, default):
@@ -283,7 +321,7 @@ ERROR_COLOR = 'red3'
 class SetupForm(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('Grape PSWS Setup')
+        self.title('Grape1 PSWS Setup')
         self.resizable(False, False)
 
         style = ttk.Style(self)
@@ -325,7 +363,7 @@ class SetupForm(tk.Tk):
         logo = make_logo_label(frame)
         if logo is not None:
             logo.grid(row=0, column=0, rowspan=2, sticky='w')
-        ttk.Label(frame, text='Grape Personal Space Weather Station (PSWS) Setup',
+        ttk.Label(frame, text='Grape1 Personal Space Weather Station (PSWS) Setup',
                   font=('TkDefaultFont', 12, 'bold')).grid(
             row=0, column=0, columnspan=3, pady=(0, 2))
         ttk.Label(frame, text='Empty field + Save = keep existing value',
@@ -375,7 +413,7 @@ class SetupForm(tk.Tk):
         row += 1
 
         self.status_label = ttk.Label(frame, textvariable=self.status_var,
-                                      foreground='green4')
+                                      foreground='green4', wraplength=640, justify='center')
         self.status_label.grid(row=row, column=0, columnspan=3, pady=(0, 6))
         row += 1
 
@@ -426,35 +464,9 @@ class SetupForm(tk.Tk):
         self.set_status('Loaded current values from ' + INFO_DIR)
 
     def refresh_summary(self):
-        s = self.saved
-        lines = [
-            '#######################################',
-            '# MetaData for Grape Gen 1 Station',
-            '#',
-            f"# Station Node Number      {s['node']}",
-            f"# Callsign                 {s['call']}",
-            f"# Grid Square              {s['grid']}",
-            f"# Lat, Long, Elv           {s['lat']}, {s['lon']}, {s['elev']}",
-            f"# City State               {s['city']}",
-            f"# Radio1                   {s['radio']}",
-            f"# Radio1ID                 {s['radioid']}",
-            f"# Antenna                  {s['ant']}",
-            f"# Frequency Standard       {s['freq']}",
-            f"# WWV Beacon Frequency     {s['beaconfreq']}",
-            f"# System Info              {s['sys']}",
-            '#',
-            f"# Beacon Now Decoded       {s['beacon']}",
-            '#',
-            '#######################################',
-        ]
-        # Optional extra metadata file
-        if os.path.exists(META_PATH):
-            with open(META_PATH, 'r') as f:
-                lines += ['# ' + f.readline().rstrip('\r\n'), '# ',
-                          '#######################################']
         self.summary.configure(state='normal')
         self.summary.delete('1.0', 'end')
-        self.summary.insert('1.0', '\n'.join(lines))
+        self.summary.insert('1.0', metadata_text(self.saved))
         self.summary.configure(state='disabled')
 
     # -----------------------------------------------------------
@@ -524,16 +536,21 @@ class SetupForm(tk.Tk):
                 self.saved['grid'] = grid
                 self.grid_var.set(grid)
                 changed.append('Grid Square (calculated)')
+
+            # The metadata is written on every save, so the file always matches the form
+            meta_file = metadata_path(self.saved['node'])
+            write_line(meta_file, metadata_text(self.saved))
         except OSError as err:
             self.set_status('Save failed', error=True)
             messagebox.showerror('Save failed', f'Could not write file:\n{err}')
             return
 
         self.refresh_summary()
+        meta_name = os.path.basename(meta_file)
         if changed:
-            self.set_status('Saved: ' + ', '.join(changed))
+            self.set_status('Saved: ' + ', '.join(changed) + f'   (metadata: {meta_name})')
         else:
-            self.set_status('No changes - nothing to save')
+            self.set_status(f'No changes to save   (metadata: {meta_name} rewritten)')
 
 
 if __name__ == '__main__':
