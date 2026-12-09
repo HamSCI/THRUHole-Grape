@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PSWS Grape1 Monitor
+Comment=Personal Space Weather Station monitor console (HamSci Grape)
+Exec=python3 /home/USER/PSWSgrape1/PSWSmonitor.py
+Icon=/home/USER/PSWSgrape1/hamsci_logo.png
+Terminal=false
+Categories=HamRadio;Science;
+StartupWMClass=PSWSmonitor
