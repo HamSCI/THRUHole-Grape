@@ -145,10 +145,10 @@ colored core that is in the plastic bag. There are three for T1, T2 and
 T3. There are three (3) lengths of twisted wires in the plastic bag.
 These are the wires for the three (3) transformers. Note closely that
 two of the wires have three (3) strands, one (1) green and one (1) red
-strand. The third strand is a diff e r e n t c o l o r , b u t n o t
-k n o w n a t t h e t i m e o f w r i t i n g . T h e c o l o r i s n o t
-i m p o r t a n t e x c e p t t h a t i t i d e n t i f i e s t h e t h i r d w i r e . F o r
-n o w w e a r e o n l y i n t e r e s t e d in the wire with two
+strand. The third strand is a different color , bu  not
+known at the time of writing. The color is not
+important except that it identifies the third wire. For
+now we are only interested in the wire with two
 strands. The bifilar wire. This is the bifilar (two wires twisted
 together) wire for winding T1. (Note, I also refer to the wires twisted
 together as a wire). Place the two (2) trifilar wires back into the plastic
@@ -337,10 +337,9 @@ The winding of T3 is started just like the previous two (2) transformers.
 But, start by using the left over trifilar wire from winding T2 to gauge
 how much of the trifilar strands was used in winding T2. Cut off the
 extra wire but be sure to error on the long side. You may wish not to
-do this step at all. I t o n l y s a v e s
-h a v i n g t o w o r k w i t h t h e
-e x c e s s l e n g t h o f t h e
-t r i f i l a r w i r e . The only
+do this step at all. It only saves
+having to work with the excess length of the trifilar wire.
+The only
 reason it is suggested is that
 you are going to wind four (4)
 of the eight (8) turns and stop.
