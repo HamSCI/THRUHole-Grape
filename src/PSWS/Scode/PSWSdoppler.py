@@ -33,6 +33,8 @@ from tkinter import ttk
 from psws_common import (SRAW_DIR, analysis_files, analysis_filename, make_logo_label,
                          place_in_corner, read_beacon_label, set_window_icon)
 
+VERSION = '0.5.0'
+
 # ---- display settings -------------------------------------------------------
 SPAN_HOURS = 24
 SPAN_S = SPAN_HOURS * 3600
