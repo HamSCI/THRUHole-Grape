@@ -1,25 +1,29 @@
 #!/bin/bash
 # PSWSupdate.sh - daily software update for a PSWS Grape1 station.
 #
-# Run from the crontab of the station user (NOT root), once a day:
-#     CRON_TZ=UTC
-#     30 23 * * * /home/pi/PSWS/Scode/PSWSupdate.sh
+# Run from the crontab of the station user (NOT root), once a day (the stations run on UTC):
+#     30 23 * * * PSWS_REPO=/home/pi/ondeck /home/pi/PSWS/Scode/PSWSupdate.sh
 #
 # What it does
 #   1. git fetch in ~/ondeck and make it an exact copy of the upstream branch.  If the
 #      fetch fails, NOTHING else happens.
 #   2. Compares EVERY mapped file in ~/ondeck with the installed copy (file contents,
 #      not dates).  A file that differs is installed, so a locally edited script is put
-#      back to the repository version.  Mapping (top directory of the repository only):
-#         *.py *.png *.desktop *.sh  ->  ~/PSWS/Scode
-#         *.desktop                  ->  also ~/.config/autostart
-#         fldigi (or fldigi/fldigi)  ->  /usr/local/bin/fldigi   (with sudo -n; only on
-#                                        an aarch64 system that is not buster)
+#      back to the repository version.  The repository holds a copy of the station tree
+#      in src/PSWS (PSWS_REPO_BASE); each folder listed in PSWS_MIRROR_DIRS (default:
+#      Scode) is copied, with its sub-folders, to the same place under ~/PSWS:
+#         src/PSWS/Scode/...         ->  ~/PSWS/Scode/...
+#         a *.desktop file in Scode  ->  also ~/.config/autostart
+#         the fldigi executable      ->  /usr/local/bin/fldigi   (with sudo -n; only on an
+#            aarch64 system that is not buster; found as src/PSWS/fldigi,
+#            src/PSWS/fldigi/fldigi or src/PSWS/Scode/fldigi)
+#      Other folders (Sinfo, ...) are never touched.  Finding no files at all is an error.
 #   3. Checks every .py and .sh file about to be installed for syntax errors, and that
 #      the new fldigi binary can be executed.  One bad file cancels the whole update.
-#   4. Backs up what it replaces (~/PSWS/Sbackup/<time>), installs each file by renaming
+#   4. Backs up what it replaces (~/PSWS/Sbackup/<time>; not the fldigi executable, which
+#      is large), installs each file by renaming
 #      a finished copy over the old one (atomic, safe for running programs and for this
-#      script), and puts the old files back if any step fails.
+#      script), and puts the old files back if any step fails.  fldigi is installed last.
 #   5. If PSWSmonitor.py is running: stops fldigi, PSWSdoppler.py and PSWSsetupForm.py
 #      by name (they may have been started by hand), then asks the monitor to exit
 #      gracefully and restart itself by creating ~/PSWS/Scmd/restart_monitor.
@@ -29,7 +33,7 @@
 #   --check        fetch and report what would be installed; change nothing
 #   --no-restart   install files but do not stop or restart anything
 #
-# Everything is logged to ~/PSWS/Sstat/update.log.
+# Everything is logged to ~/PSWS/Sstat/update.log (times are UTC).
 # The PSWS_* variables below can be set to test the script away from a real station.
 
 set -u
@@ -38,6 +42,8 @@ export GIT_TERMINAL_PROMPT=0
 export LC_ALL=C
 
 REPO=${PSWS_REPO:-$HOME/ondeck}
+BASE=${PSWS_REPO_BASE:-src/PSWS}         # the folder of the repository that mirrors ~/PSWS
+MIRROR_DIRS=${PSWS_MIRROR_DIRS:-Scode}   # folders of that tree that are installed
 PSWS=${PSWS_DIR:-$HOME/PSWS}
 AUTOSTART=${PSWS_AUTOSTART:-$HOME/.config/autostart}
 FLDIGI_DEST=${PSWS_FLDIGI_DEST:-/usr/local/bin/fldigi}
@@ -60,16 +66,6 @@ PY='^[^ ]*python[0-9.]* +([^ ]+ +)*[^ ]*'
 MONITOR_RE="${PY}PSWSmonitor\\.py( |\$)"
 OTHER_RE=("${PY}PSWSdoppler\\.py( |\$)" "${PY}PSWSsetupForm\\.py( |\$)")
 
-# Where each top-level file of the repository goes (Scode); files that match no rule
-# are ignored.
-dest_dir_for() {
-    case "$1" in
-        */*) return 1 ;;
-        *.py|*.png|*.desktop|*.sh) echo "$PSWS/Scode" ;;
-        *) return 1 ;;
-    esac
-}
-
 CHECK=0
 RESTART=1
 for arg in "$@"; do
@@ -84,10 +80,10 @@ mkdir -p "$PSWS/Sstat" "$PSWS/Scmd" || { echo "cannot create $PSWS/Sstat" >&2; e
 if [ "$CHECK" = 0 ]; then
     exec >>"$LOG" 2>&1
     exec 9>"$LOCK"
-    flock -n 9 || { echo "$(date -u '+%F %T UTC') another update is still running - exiting"; exit 0; }
+    flock -n 9 || { echo "$(date -u '+%F %T') another update is still running - exiting"; exit 0; }
 fi
 
-say()  { echo "$(date -u '+%F %T UTC') $*"; }
+say()  { echo "$(date -u '+%F %T') $*"; }
 fail() { say "FAILED: $*"; exit 1; }
 git_() { git -C "$REPO" "$@"; }
 
@@ -107,19 +103,26 @@ if [ "$CHECK" = 0 ]; then
 fi
 
 # ---- 2. every mapped file against its installed copy ------------------------------------
-names=$(git_ ls-tree --name-only "$new") || fail "git ls-tree failed - nothing changed"
 PAIRS=()                                  # "path in repository|destination"
-while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    dir=$(dest_dir_for "$f") || continue
-    PAIRS+=("$f|$dir/$f")
-    case "$f" in *.desktop) PAIRS+=("$f|$AUTOSTART/$f") ;; esac
-done <<< "$names"
+for d in $MIRROR_DIRS; do
+    files=$(git_ ls-tree -r --name-only "$new" -- "$BASE/$d") || fail "git ls-tree failed - nothing changed"
+    while IFS= read -r path; do
+        [ -n "$path" ] || continue
+        rel=${path#"$BASE/"}              # e.g. Scode/PSWSmonitor.py
+        [ "$rel" = "$d/fldigi" ] && continue          # the executable is handled below
+        PAIRS+=("$path|$PSWS/$rel")
+        case "$rel" in
+            "$d"/*/*) ;;
+            "$d"/*.desktop) PAIRS+=("$path|$AUTOSTART/${rel##*/}") ;;
+        esac
+    done <<< "$files"
+done
+[ ${#PAIRS[@]} -gt 0 ] || fail "no files found in $BASE/{${MIRROR_DIRS// /,}} of the repository ($new) - check the repository layout - nothing changed"
 
-for rel in fldigi fldigi/fldigi; do       # the fldigi executable, as a file or inside fldigi/
+for rel in "$BASE/fldigi" "$BASE/fldigi/fldigi" "$BASE/Scode/fldigi"; do   # the fldigi executable
     if [ "$(git_ cat-file -t "$new:$rel" 2>/dev/null)" = blob ]; then
         if [ "$ARCH" = aarch64 ] && [ "$CODENAME" != buster ]; then
-            PAIRS+=("$rel|$FLDIGI_DEST")
+            PAIRS+=("$rel|$FLDIGI_DEST")                  # last, so a failure needs no undo of it
         else
             say "The repository has an fldigi binary, not used on this station ($ARCH, $CODENAME)"
         fi
@@ -156,8 +159,8 @@ for pair in "${TODO[@]}"; do
     rel=${pair%%|*}; dest=${pair#*|}
     case "$rel" in
         *.py) python3 -c 'import ast,sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' "$REPO/$rel" \
-                  || fail "syntax error in $rel - NOTHING was installed" ;;
-        *.sh) bash -n "$REPO/$rel" || fail "syntax error in $rel - NOTHING was installed" ;;
+                  || fail "syntax error in ${rel#"$BASE/"} - NOTHING was installed" ;;
+        *.sh) bash -n "$REPO/$rel" || fail "syntax error in ${rel#"$BASE/"} - NOTHING was installed" ;;
     esac
     if [ "$dest" = "$FLDIGI_DEST" ]; then
         # exit code 126/127 = cannot be executed (wrong architecture, missing library)
@@ -193,6 +196,7 @@ install_one() {                           # install_one <path in repository> <de
 rollback() {
     local d b r
     for d in "${INSTALLED[@]}"; do
+        [ "$d" = "$FLDIGI_DEST" ] && continue         # no backup of it: never remove it
         b=$bdir/$(key_of "$d"); r=$(sudo_for "$d")
         if [ -e "$b" ]; then $r cp -p "$b" "$d.rb.$$" && $r mv -f "$d.rb.$$" "$d"; else $r rm -f "$d"; fi
     done
@@ -202,7 +206,7 @@ for pair in "${TODO[@]}"; do
     rel=${pair%%|*}; dest=${pair#*|}
     r=$(sudo_for "$dest")
     $r mkdir -p "$(dirname "$dest")" || { rollback; fail "cannot create the folder of $dest"; }
-    if [ -e "$dest" ]; then
+    if [ -e "$dest" ] && [ "$dest" != "$FLDIGI_DEST" ]; then      # fldigi is not backed up (size)
         cp -p "$dest" "$bdir/$(key_of "$dest")" || { rollback; fail "cannot back up $dest"; }
     fi
     if install_one "$rel" "$dest"; then
