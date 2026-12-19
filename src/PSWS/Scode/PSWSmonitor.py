@@ -3,21 +3,19 @@
 """
 PSWS Grape1 monitor console
 ===========================
-Runs on a dedicated Raspberry Pi 4B.
+Runs on a dedicated Raspberry Pi 4B.  At boot it:
 
-At startup, the monitor performs the following steps:
+  1. finds a network (Ethernet / Wi-Fi) and connects, prompting for Wi-Fi credentials
+  2. waits up to 60 s for the system clock to sync to NTP (time.gov as a fallback reference)
+  3. detects the GPSDO (Leo Bodnar or TAPR MVR) and starts a thread that reports
+     the GPS lock status (Leo Bodnar: polled every 30 s; MVR: its own 30 s status line)
+  4. checks whether PSWSsetupForm has been run, and launches it if not
+  5. sets noCATfreq in the fldigi configuration (WWV beacon frequency - 1 kHz)
+  6. programs the GPSDO to the same frequency (Leo Bodnar or TAPR MVR)
+  7. waits for GPS lock, then launches fldigi
+  8. launches the Doppler display
 
-  1. Find a network (Ethernet / Wi-Fi) and connect, prompting for Wi-Fi credentials.
-  2. Wait up to 60 s for the system clock to sync to NTP (time.gov as a fallback reference).
-  3. Detect the GPSDO (Leo Bodnar or TAPR MVR) and start a thread that reports
-     the GPS lock status (Leo Bodnar: polled every 30 s; MVR: its own 30 s status line).
-  4. Check whether PSWSsetupForm has been run, and launch it if not.
-  5. Set noCATfreq in the fldigi configuration (WWV beacon frequency - 1 kHz).
-  6. Program the GPSDO to the same frequency (Leo Bodnar or TAPR MVR).
-  7. Wait for GPS lock, then launch fldigi.
-  8. Launch the Doppler display.
-
-Then the monitor continues showing system status.
+and then keeps showing system status.
 
 Run with --simulate to test the GUI on any computer (fakes network, NTP, GPSDO, fldigi).
 
@@ -70,6 +68,10 @@ PLACE_FLDIGI = True            # write main_x/main_y into fldigi.prefs (top-righ
 
 # The event log is also appended to this file (for remote support)
 EVENT_LOG = os.path.expanduser('~/PSWS/Sstat/event.log')
+
+# PSWSupdate.sh creates this file after installing a software update.  The monitor
+# stops fldigi and the Doppler plot and then restarts itself with the new code.
+RESTART_FLAG = os.path.expanduser('~/PSWS/Scmd/restart_monitor')
 
 # Wayland compositors only honor a requested window position when a window is mapped,
 # so a window is briefly hidden and shown again whenever it is moved or resized.
@@ -897,6 +899,11 @@ class MonitorApp(tk.Tk):
         self.events = queue.Queue()        # worker threads -> GUI
         self.cancel = threading.Event()    # stops a running startup sequence
         self.closing = threading.Event()
+        self._restarting = False           # a restart for a software update is under way
+        try:
+            os.remove(RESTART_FLAG)        # a request left from before this start is stale
+        except OSError:
+            pass
         self.seq_thread = None
         self.force_setup = False
         self.setup_changed = False         # the setup form changed a setting
@@ -1182,6 +1189,8 @@ class MonitorApp(tk.Tk):
         self.after(1000, self._tick)
         self.utc_var.set(time.strftime('%Y-%m-%d  %H:%M:%S UTC', time.gmtime()))
         self._check_date()
+        if os.path.exists(RESTART_FLAG):
+            self._restart_for_update()
         now = time.time()
         for name in ('fldigi', 'doppler'):
             text, level = self._program_status(name, now)
@@ -1575,6 +1584,35 @@ class MonitorApp(tk.Tk):
                 self.stopped.add(name)
                 self._append_log(f'{name} stopped')
                 self.after(5000, lambda p=proc: p.poll() is None and p.kill())
+
+    def _restart_for_update(self):
+        """A software update was installed (PSWSupdate.sh): stop fldigi and the Doppler
+        plot, then replace this process by a fresh copy of the monitor, which runs the
+        new code in the same terminal and display session."""
+        if self._restarting:
+            return
+        self._restarting = True
+        try:
+            os.remove(RESTART_FLAG)
+        except OSError:
+            pass
+        self.cancel.set()                          # stop a running startup sequence
+        self.closing.set()
+        running = [n for n in ('fldigi', 'doppler') if self._alive(n)]
+        self._append_log('Software update installed - stopping '
+                         + (' and '.join(running) if running else 'nothing else')
+                         + ', then restarting the monitor')
+        self.update()
+        for name in self.stop_processes(running)[1]:
+            self._append_log(f'{name} did not exit when asked - it was killed')
+        if self.gps_poller is not None:
+            self.gps_poller.stop()
+        try:
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+        except OSError as err:                     # the monitor keeps running (old code)
+            self._append_log(f'WARNING: could not restart the monitor: {err}')
+            self._restarting = False
+            self.closing.clear()
 
     def on_close(self):
         running = [n for n in ('fldigi', 'doppler') if self._alive(n)]
