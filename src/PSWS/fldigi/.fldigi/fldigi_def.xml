@@ -2240,15 +2240,15 @@ For compatibility with older versions -->
 
 <!-- type: std::string; default: &quot;&quot;
 PortAudio input device name -->
-<PORTINDEVICE>USB Audio Device: - (hw:2,0)</PORTINDEVICE>
+<PORTINDEVICE>USB Audio Device: - (hw:3,0)</PORTINDEVICE>
 
 <!-- type: int; default: -1
 PortAudio input device index -->
-<PORTININDEX>0</PORTININDEX>
+<PORTININDEX>1</PORTININDEX>
 
 <!-- type: std::string; default: &quot;&quot;
 PortAudio output device name -->
-<PORTOUTDEVICE>USB Audio Device: - (hw:1,0)</PORTOUTDEVICE>
+<PORTOUTDEVICE>USB Audio Device: - (hw:3,0)</PORTOUTDEVICE>
 
 <!-- type: int; default: -1
 PortAudio input device index -->
