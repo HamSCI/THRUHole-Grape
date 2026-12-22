@@ -30,10 +30,8 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk
 
-from psws_common import (SRAW_DIR, analysis_files, analysis_filename, make_logo_label,
+from psws_common import (SRAW_DIR, VERSION, analysis_files, analysis_filename, make_logo_label,
                          place_in_corner, read_beacon_label, set_window_icon)
-
-VERSION = '0.5.0'
 
 # ---- display settings -------------------------------------------------------
 SPAN_HOURS = 24
@@ -41,7 +39,7 @@ SPAN_S = SPAN_HOURS * 3600
 LIMIT_HZ = 5.0                    # horizontal axis is +/- this
 MAJOR_TICK_HOURS = 6              # labelled tick marks: 0, 6, 12, 18, 24
 MINOR_TICK_HOURS = 1              # small tick marks
-FONT_REDUCTION_PT = 2             # label and axis fonts: this many points below the default
+FONT_REDUCTION_PT = 1             # label and axis fonts: this many points below the default
 COLORBAR_FRACTION = 0.20          # height of the colour bar, as a fraction of the plot height
 DBV_MIN, DBV_MAX = -60.0, -10.0   # amplitude range of the colour scale
 MARKER_W = 2                      # point width in pixels (height is 1 pixel row)
@@ -250,7 +248,7 @@ class DopplerPlot(tk.Canvas):
         self._pending = None
 
         self.label_font = smaller_font()
-        self.heading_font = smaller_font(points=0, weight='bold')
+        self.heading_font = smaller_font(points=-1, weight='bold')
         lh = self.label_font.metrics('linespace')
         self.line_h = lh
         # margins that follow the font size
@@ -333,7 +331,7 @@ class DopplerPlot(tk.Canvas):
 class DopplerApp(tk.Tk):
     def __init__(self, demo=False, datadir=SRAW_DIR):
         super().__init__(className='PSWSdoppler')
-        self.title('PSWS Grape1 Doppler Display' + ('  [DEMO]' if demo else ''))
+        self.title(f'PSWS Grape1 Doppler Graph v{VERSION}' + ('  [DEMO]' if demo else ''))
         place_in_corner(self, WINDOW_W, WINDOW_H, 'bottom-right')   # before the window is shown
         set_window_icon(self)
         self.demo = demo

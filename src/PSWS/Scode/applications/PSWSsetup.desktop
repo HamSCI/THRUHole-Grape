@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PSWS Grape1 Setup
+Comment=Station setup form
+Exec=python3 /home/pi/PSWS/Scode/PSWSsetupForm.py
+Icon=/home/pi/PSWS/Scode/hamsci_logo.png
+Terminal=false
+Categories=HamRadio;Science;
+StartupWMClass=PSWSsetup

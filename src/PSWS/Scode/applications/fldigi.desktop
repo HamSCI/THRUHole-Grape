@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=fldigi (PSWS analysis)
+Comment=fldigi waterfall-only, analysis modem
+Exec=/usr/local/bin/fldigi --wfall-only
+Icon=/home/pi/PSWS/Scode/hamsci_logo.png
+Terminal=false
+Categories=HamRadio;Science;
+StartupWMClass=fldigi

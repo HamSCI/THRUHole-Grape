@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PSWS Grape1 Monitor
+Comment=PSWS Grape1 monitor console
+Exec=python3 /home/pi/PSWS/Scode/PSWSmonitor.py
+Icon=/home/pi/PSWS/Scode/hamsci_logo.png
+Terminal=false
+Categories=HamRadio;Science;
+StartupWMClass=PSWSmonitor

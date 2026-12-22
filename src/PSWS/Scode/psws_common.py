@@ -3,10 +3,10 @@
 """
 Shared helpers for the PSWS Grape1 applications.
 
-- HamSCI logo / window icon handling
+- HamSci logo / window icon handling
 - WWV beacon frequency choices and the GPSDO reference frequency calculation
 
-Put the HamSCI logo next to the scripts as  hamsci_logo.png  (PNG or GIF).
+Put the HamSci logo next to the scripts as  hamsci_logo.png  (PNG or GIF).
 If the file is missing the programs simply run without a logo.
 """
 
@@ -16,6 +16,9 @@ import time
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
+
+# Software version, shown in the title bar of every PSWS window
+VERSION = '0.5.0'
 
 APP_DIR = Path(__file__).resolve().parent
 LOGO_PATH = APP_DIR / 'hamsci_logo.png'
@@ -78,7 +81,7 @@ def _load_logo():
 
 
 def set_window_icon(window):
-    """Use the HamSCI logo as the window / taskbar icon (if the file exists)."""
+    """Use the HamSci logo as the window / taskbar icon (if the file exists)."""
     img = _load_logo()
     if img is not None:
         window.iconphoto(True, img)

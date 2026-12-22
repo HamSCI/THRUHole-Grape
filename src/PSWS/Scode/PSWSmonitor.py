@@ -40,7 +40,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 import PSWSsetupForm as psws_setup
-from psws_common import (APP_DIR, PANEL_TOP_PX, SRAW_DIR, TITLEBAR_PX, analysis_files,
+from psws_common import (APP_DIR, PANEL_TOP_PX, SRAW_DIR, TITLEBAR_PX, VERSION, analysis_files,
                          analysis_filename, fit_corner, gpsdo_reference_hz,
                          make_logo_label, parse_geometry, set_window_icon)
 
@@ -208,11 +208,11 @@ def configure_fldigi(info, log):
 
     old = {key: re.search(r'(?m)^' + key + r':([^\r\n]*)', text).group(1).strip()
            for key in wanted}
-    summary = ', '.join(f'{k}={wanted[k]}' for k in freq_keys)
+    summary = f'frequency {hz} (WWV {info["beaconfreq"]} - 1 kHz)'
     if 'main_x' in wanted:
         summary += f'; window at +{wanted["main_x"]}+{wanted["main_y"]}'
     if all(old[key] == str(value) for key, value in wanted.items()):
-        return f'{summary} already set (WWV {info["beaconfreq"]} - 1 kHz)'
+        return f'{summary} - already set'
 
     new_text = text
     for key, value in wanted.items():
@@ -231,7 +231,7 @@ def configure_fldigi(info, log):
         raise RuntimeError(f'Cannot update {FLDIGI_PREFS}: {err}')
     log('fldigi.prefs: ' + ', '.join(f'{k} {old[k]} -> {v}' for k, v in wanted.items()
                                      if old[k] != str(v)))
-    return f'{summary} (WWV {info["beaconfreq"]} - 1 kHz)'
+    return summary
 
 
 # ======================================================================
@@ -904,7 +904,7 @@ class MonitorApp(tk.Tk):
         super().__init__(className='PSWSmonitor')
         self.withdraw()                    # hidden until placed (see _place_initial)
         self.simulate = simulate
-        self.title('PSWS Grape1 Monitor' + ('  [SIMULATION]' if simulate else ''))
+        self.title(f'PSWS Grape1 Monitor v{VERSION}' + ('  [SIMULATION]' if simulate else ''))
         self.minsize(820, 600)
         self.detail_shown = True           # Startup sequence + Event log visible
         self._full_height = None
@@ -988,7 +988,7 @@ class MonitorApp(tk.Tk):
                   text='HamSCI Personal Space Weather Station').pack(anchor='w')
 
         # Startup sequence table
-        box = ttk.LabelFrame(root, text='Startup sequence', padding=6)
+        box = ttk.LabelFrame(root, text='Startup Sequence', padding=6)
         box.pack(fill='x', pady=(10, 0))
         self.startup_box = box
         self.tree = ttk.Treeview(box, columns=('status', 'detail'),
@@ -1007,7 +1007,7 @@ class MonitorApp(tk.Tk):
         self.tree.pack(fill='x')
 
         # Live status
-        live = ttk.LabelFrame(root, text='Live status', padding=6)
+        live = ttk.LabelFrame(root, text='Live Status', padding=6)
         live.pack(fill='x', pady=(10, 0))
         self.status_labels = {}
         for row, (key, name) in enumerate(STATUS_ROWS):
@@ -1041,7 +1041,7 @@ class MonitorApp(tk.Tk):
                         command=self.on_lock_toggle).pack(anchor='w')
 
         # Event log
-        logbox = ttk.LabelFrame(root, text='Event log (UTC)', padding=6)
+        logbox = ttk.LabelFrame(root, text='Event Log (UTC)', padding=6)
         logbox.pack(fill='both', expand=True)
         self.logbox = logbox
         self.log_text = tk.Text(logbox, height=9, wrap='word', state='disabled',

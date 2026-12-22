@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PSWS Grape1 Doppler Graph
+Comment=24 hour Doppler plot
+Exec=python3 /home/pi/PSWS/Scode/PSWSdoppler.py
+Icon=/home/pi/PSWS/Scode/hamsci_logo.png
+Terminal=false
+Categories=HamRadio;Science;
+StartupWMClass=PSWSdoppler

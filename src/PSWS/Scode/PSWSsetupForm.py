@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Grape1 Personal Space Weather Station (PSWS) Setup - form version
+Grape Personal Space Weather Station (PSWS) Setup - form version
 
 Form-based conversion of PSWSsetupV1_04.py (original by jcgibbons N8OBJ).
 
@@ -25,7 +25,7 @@ try:
 except ImportError:          # fall back to a built-in calculation
     mh = None
 
-from psws_common import (BEACON_CHOICES, DEFAULT_BEACON,
+from psws_common import (BEACON_CHOICES, DEFAULT_BEACON, VERSION,
                          set_window_icon, make_logo_label)
 
 # ~ points to users home directory - usually /home/pi/
@@ -54,7 +54,7 @@ GS_PATH = INFO_DIR + "GridSqr"
 BEACON_PATH = INFO_DIR + "Beacon1"
 META_PATH = INFO_DIR + "Metadata.txt"
 
-FREQ_STANDARDS = ['XTAL', 'TCXO', 'OCXO', 'GPSDO', 'LB GPSDO',
+FREQ_STANDARDS = ['XTAL', 'TCXO', 'OCXO', 'GPSDO', 'LB GPSDO', 'TAPR MVR GPSDO',
                   'Rubidium', 'Cesium', 'Custom']
 
 
@@ -320,8 +320,8 @@ ERROR_COLOR = 'red3'
 
 class SetupForm(tk.Tk):
     def __init__(self):
-        super().__init__()
-        self.title('Grape1 PSWS Setup')
+        super().__init__(className='PSWSsetup')
+        self.title(f'PSWS Grape1 Setup v{VERSION}')
         self.resizable(False, False)
 
         style = ttk.Style(self)
@@ -363,7 +363,7 @@ class SetupForm(tk.Tk):
         logo = make_logo_label(frame)
         if logo is not None:
             logo.grid(row=0, column=0, rowspan=2, sticky='w')
-        ttk.Label(frame, text='Grape1 Personal Space Weather Station (PSWS) Setup',
+        ttk.Label(frame, text='Grape Personal Space Weather Station (PSWS) Setup',
                   font=('TkDefaultFont', 12, 'bold')).grid(
             row=0, column=0, columnspan=3, pady=(0, 2))
         ttk.Label(frame, text='Empty field + Save = keep existing value',
