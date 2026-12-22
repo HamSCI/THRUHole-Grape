@@ -63,6 +63,12 @@ void show_sizes()
 		#define cbwidth 2
 	#endif
 
+// PSWS: widths (pixels) of the two status boxes right of the mode box.
+// Status1 shows the time (e.g. 22:14:06Z); Status2 shows the analysis frequency
+// in the form %13.3f, which needs about 105 pixels in the default font.
+#define PSWS_W_STATUS1 66
+#define PSWS_W_STATUS2 108
+
 void create_status_group ( int X, int Y, int W, int Hstatus)
 {
 	status_group = new Fl_Group(0, Y, W, Hstatus);
@@ -75,9 +81,11 @@ void create_status_group ( int X, int Y, int W, int Hstatus)
 		MODEstatus->when(FL_WHEN_CHANGED);
 		MODEstatus->tooltip(_("Left click: change mode\nRight click: configure"));
 
+		// PSWS: the clock (Status1) needs less room than the 13-character
+		// analysis frequency shown in Status2 (see PSWS_W_STATUS1 / PSWS_W_STATUS2)
 		Status1 = new Fl_Box(
 			rightof(MODEstatus), Y,
-			80, Hstatus, "STATUS1");
+			PSWS_W_STATUS1, Hstatus, "STATUS1");
 		Status1->box(FL_DOWN_BOX);
 		Status1->color(FL_BACKGROUND2_COLOR);
 		Status1->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
@@ -105,7 +113,7 @@ void create_status_group ( int X, int Y, int W, int Hstatus)
 			status_group_A->box(FL_FLAT_BOX);
 			Status2 = new Fl_Box(
 				status_group_A->x(), Y,
-				80, Hstatus, "STATUS2");
+				PSWS_W_STATUS2, Hstatus, "STATUS2");
 			Status2->box(FL_DOWN_BOX);
 			Status2->color(FL_BACKGROUND2_COLOR);
 			Status2->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);

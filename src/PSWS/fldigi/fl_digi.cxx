@@ -7904,10 +7904,13 @@ std::string argv_window_title;
 std::string main_window_title;
 std::string xcvr_title;
 
+// PSWS: local build suffix shown in the window title: "fldigi ver4.2.13.g1.1"
+#define PSWS_VERSION_SUFFIX ".g1.1"
+
 void update_main_title()
 {
 	std::string buf = argv_window_title;
-	buf.append(" ver").append(PACKAGE_VERSION);
+	buf.append(" ver").append(PACKAGE_VERSION).append(PSWS_VERSION_SUFFIX);
 	if (!xcvr_title.empty()) {
 		buf.append(" / ").append(xcvr_title);
 	}
