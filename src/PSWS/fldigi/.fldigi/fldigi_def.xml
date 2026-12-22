@@ -2260,7 +2260,7 @@ PortAudio alert device name -->
 
 <!-- type: int; default: -1
 Alert output device index -->
-<ALERTINDEX>1</ALERTINDEX>
+<ALERTINDEX>0</ALERTINDEX>
 
 <!-- type: bool; default: false
 1 - enable audio stream, 0 - disable audio stream -->
@@ -2524,7 +2524,7 @@ SQSO in-state -->
 
 <!-- type: int; default: 0
 SQSO state -->
-<SQSOstate>23</SQSOstate>
+<SQSOstate>0</SQSOstate>
 
 <!-- type: int; default: 0
 SQSO county -->
