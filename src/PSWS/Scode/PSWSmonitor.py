@@ -73,6 +73,20 @@ EVENT_LOG = os.path.expanduser('~/PSWS/Sstat/event.log')
 # stops fldigi and the Doppler plot and then restarts itself with the new code.
 RESTART_FLAG = os.path.expanduser('~/PSWS/Scmd/restart_monitor')
 
+# "Lock WF cursor" checkbox: the monitor creates one of these files and the fldigi
+# analysis modem removes it again (about one second later) after acting on it.
+LOCK_CMD_FILE = os.path.expanduser('~/PSWS/Scmd/wf_lock')
+UNLOCK_CMD_FILE = os.path.expanduser('~/PSWS/Scmd/wf_unlock')
+
+# "Audio" checkbox: fldigi's receive-audio monitor plays the receiver audio on the
+# output device chosen in fldigi (Configure / Soundcard / Devices, "Audio device shared
+# by Audio Alerts and Rx Monitor"): the headphone jack, HDMI, ...  The checkbox only
+# starts and stops it, with these command files.  Needs the patched fldigi 4.2.x.
+AUDIO_ON_FILE = os.path.expanduser('~/PSWS/Scmd/audio_on')
+AUDIO_OFF_FILE = os.path.expanduser('~/PSWS/Scmd/audio_off')
+HAS_AUDIO_MONITOR = os.uname().machine == 'aarch64'     # trixie stations (fldigi 4.2.x)
+
+
 # Wayland compositors only honor a requested window position when a window is mapped,
 # so a window is briefly hidden and shown again whenever it is moved or resized.
 REMAP_FOR_PLACEMENT = True
@@ -1016,6 +1030,15 @@ class MonitorApp(tk.Tk):
         ttk.Button(buttons, text='Close', command=self.on_close).pack(side='right')
         self.btn_detail = ttk.Button(buttons, text='Show less', command=self.toggle_detail)
         self.btn_detail.pack(side='right', padx=6)
+        checks = ttk.Frame(buttons)
+        checks.pack(side='right', padx=6)
+        self.audio_var = tk.BooleanVar(value=False)
+        if HAS_AUDIO_MONITOR:
+            ttk.Checkbutton(checks, text='Audio', variable=self.audio_var,
+                            command=self.on_audio_toggle).pack(anchor='w')
+        self.lock_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(checks, text='Lock WF cursor', variable=self.lock_var,
+                        command=self.on_lock_toggle).pack(anchor='w')
 
         # Event log
         logbox = ttk.LabelFrame(root, text='Event log (UTC)', padding=6)
@@ -1048,6 +1071,63 @@ class MonitorApp(tk.Tk):
             self.deiconify()
         else:
             self.geometry(geom)
+
+    def _clear_lock_commands(self):
+        for path in (LOCK_CMD_FILE, UNLOCK_CMD_FILE, AUDIO_ON_FILE, AUDIO_OFF_FILE):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+    def on_lock_toggle(self):
+        """Ask the fldigi analysis modem to lock or unlock its waterfall carrier.  Each
+        request is a file the modem removes after acting on it.  The modem always starts
+        locked, so the checkbox is set again whenever fldigi is (re)started."""
+        locked = self.lock_var.get()
+        if not self._alive('fldigi'):
+            self.lock_var.set(True)
+            self._append_log('fldigi is not running - the waterfall cursor is locked when '
+                             'it starts')
+            return
+        want, other = (LOCK_CMD_FILE, UNLOCK_CMD_FILE) if locked else (UNLOCK_CMD_FILE,
+                                                                       LOCK_CMD_FILE)
+        try:
+            self._send_command(want, other)
+        except OSError as err:
+            self._append_log(f'WARNING: could not send the lock request: {err}')
+            self.lock_var.set(not locked)
+            return
+        self._append_log('Waterfall cursor ' + ('locked to the saved carrier' if locked
+                                                 else 'unlocked - it can be moved'))
+
+    def _send_command(self, want, other):
+        """Create the command file `want` for fldigi (and remove `other`)."""
+        os.makedirs(os.path.dirname(want), exist_ok=True)
+        try:
+            os.unlink(other)
+        except OSError:
+            pass
+        with open(want, 'w'):
+            pass
+
+    def on_audio_toggle(self):
+        """Ask fldigi to start / stop playing the receiver audio on its monitor device.
+        fldigi always starts with it off, so the box is cleared when fldigi is not
+        running."""
+        on = self.audio_var.get()
+        if not self._alive('fldigi'):
+            self.audio_var.set(False)
+            self._append_log('fldigi is not running - the audio is off when it starts')
+            return
+        try:
+            self._send_command(*((AUDIO_ON_FILE, AUDIO_OFF_FILE) if on
+                                 else (AUDIO_OFF_FILE, AUDIO_ON_FILE)))
+        except OSError as err:
+            self._append_log(f'WARNING: could not send the audio request: {err}')
+            self.audio_var.set(not on)
+            return
+        self._append_log('Receiver audio ' + ('requested on the fldigi monitor device '
+                         '(see fldigi Configure / Soundcard / Devices)' if on else 'off'))
 
     def toggle_detail(self):
         """Hide / show the Startup sequence and Event log panels.  The window's bottom
@@ -1191,6 +1271,10 @@ class MonitorApp(tk.Tk):
         self._check_date()
         if os.path.exists(RESTART_FLAG):
             self._restart_for_update()
+        if not self._alive('fldigi') and (not self.lock_var.get() or self.audio_var.get()):
+            self.lock_var.set(True)           # fldigi ended: its next start is locked,
+            self.audio_var.set(False)         # with the audio monitor off
+            self._clear_lock_commands()
         now = time.time()
         for name in ('fldigi', 'doppler'):
             text, level = self._program_status(name, now)
@@ -1536,6 +1620,7 @@ class MonitorApp(tk.Tk):
                       f'Waiting for GPS lock ... {int(time.time() - start)} s')
             self.sleep(1)
         self.post('log', 'GPS locked - launching fldigi')
+        self._clear_lock_commands()           # a new fldigi session always starts locked
         proc = self._launch('fldigi', command)
         return 'ok', f'Launched {version} (pid {proc.pid})'
 

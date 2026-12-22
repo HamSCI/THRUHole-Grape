@@ -45,7 +45,15 @@ class anal : public modem {
 private:
 
 	double	phaseacc;
-	double	pinned_carrier;	// carrier (Hz) the modem snaps back to; 0 = not set yet
+	double	pinned_carrier;	// carrier (Hz) the modem snaps back to; 0 = not locked
+	double	orig_carrier;	// carrier (Hz) from fldigi.prefs; the lock returns to it
+	time_t	last_cmd_check;	// last second in which the command files were looked for
+	std::string	cmd_lock_path;	// ~/PSWS/Scmd/wf_lock   : monitor asks for lock
+	std::string	cmd_unlock_path;	// ~/PSWS/Scmd/wf_unlock : monitor asks to unlock
+	std::string	cmd_audio_on_path;	// ~/PSWS/Scmd/audio_on  : monitor asks for Rx audio monitor
+	std::string	cmd_audio_off_path;	// ~/PSWS/Scmd/audio_off
+	void check_commands();
+	void set_rx_monitor(bool on);
 
 	fftfilt *bpfilt;
 	Cmovavg *ffilt;

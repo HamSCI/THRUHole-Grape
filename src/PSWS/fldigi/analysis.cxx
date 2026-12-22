@@ -39,6 +39,9 @@
 #include <string>
 #include <cstdio>
 #include <ctime>
+#include <cstdlib>
+#include <cmath>
+#include <unistd.h>
 
 #include "analysis.h"
 #include "modem.h"
@@ -50,6 +53,9 @@
 #include "main.h"
 #include "fl_digi.h"
 #include "status.h"
+#include "audio_alert.h"
+#include "confdialog.h"
+#include "qrunner.h"
 
 #include "timeops.h"
 #include "debug.h"
@@ -78,20 +84,35 @@ void anal::init()
 
 	// Use the carrier saved in fldigi.prefs (wf_carrier) at program start, as all
 	// the other modems do.  progStatus.carrier is cleared after its first use, so
-	// it is kept in pinned_carrier.  If this modem is first selected later, the
-	// current waterfall frequency is pinned instead.
+	// the value is kept in orig_carrier.  If this modem is first selected later, the
+	// current waterfall frequency is used instead.  The modem always starts locked
+	// to that carrier (see check_commands).
 	if (progStatus.carrier != 0)
 	{
-		pinned_carrier = progStatus.carrier;
+		orig_carrier = progStatus.carrier;
 		progStatus.carrier = 0;
 	}
-	else if (pinned_carrier <= 0)
-		pinned_carrier = wf->Carrier();
+	else if (orig_carrier <= 0)
+		orig_carrier = wf->Carrier();
 
-	set_freq(pinned_carrier);
-	// set_freq() limits the value to the passband: pin the value actually in use,
+	set_freq(orig_carrier);
+	// set_freq() limits the value to the passband: keep the value actually in use,
 	// so rx_process() never keeps trying to restore an unreachable frequency
-	pinned_carrier = frequency;
+	orig_carrier = frequency;
+	pinned_carrier = orig_carrier;
+
+	// Commands left over from before this start are meaningless: start locked
+	unlink(cmd_lock_path.c_str());
+	unlink(cmd_unlock_path.c_str());
+	unlink(cmd_audio_on_path.c_str());
+	unlink(cmd_audio_off_path.c_str());
+
+	// The receive audio monitor always starts off, whatever fldigi_def.xml says
+	static bool monitor_reset = false;
+	if (!monitor_reset) {
+		monitor_reset = true;
+		set_rx_monitor(false);
+	}
 
 	rx_init();
 	set_scope_mode(Digiscope::RTTY);
@@ -223,6 +244,16 @@ anal::anal()
 	cap &= ~CAP_TX;
 	write_to_csv = false;
 	pinned_carrier = 0;
+	orig_carrier = 0;
+	last_cmd_check = 0;
+	{
+		const char *home = getenv("HOME");
+		std::string dir = std::string(home ? home : ".") + "/PSWS/Scmd/";
+		cmd_lock_path = dir + "wf_lock";
+		cmd_unlock_path = dir + "wf_unlock";
+		cmd_audio_on_path = dir + "audio_on";
+		cmd_audio_off_path = dir + "audio_off";
+	}
 
 	restart();
 }
@@ -738,13 +769,96 @@ void anal::writeFile()
 
 }
 
+// The PSWS monitor's "Lock WF cursor" checkbox sends commands by creating a file in
+// ~/PSWS/Scmd: wf_lock or wf_unlock.  Each file is looked for about once a second and
+// removed when found, so the state lives only in this program and a new fldigi
+// session always starts locked.  The commands are absolute (not a toggle), so a lost
+// or repeated command cannot leave the checkbox and the modem disagreeing.  If both
+// files exist, lock wins.
+void anal::check_commands()
+{
+	time_t now = time(NULL);
+	if (now == last_cmd_check) return;
+	last_cmd_check = now;
+
+	bool lock   = (unlink(cmd_lock_path.c_str()) == 0);
+	bool unlock = (unlink(cmd_unlock_path.c_str()) == 0);
+
+	if (lock) {
+		// back to the carrier saved in fldigi.prefs
+		pinned_carrier = orig_carrier;
+		set_freq(pinned_carrier);
+	} else if (unlock) {
+		pinned_carrier = 0;		// the waterfall may be moved freely
+	}
+
+	bool a_on  = (unlink(cmd_audio_on_path.c_str()) == 0);
+	bool a_off = (unlink(cmd_audio_off_path.c_str()) == 0);
+	if (a_off)
+		set_rx_monitor(false);		// off wins, like lock
+	else if (a_on)
+		set_rx_monitor(true);
+}
+
+// Play the received audio on fldigi's "Audio device shared by Audio Alerts and Rx
+// Monitor" (Configure / Soundcard / Devices).  The PSWS monitor's "Audio" checkbox
+// only opens and closes that stream; which device it is (headphone jack, HDMI ...) is
+// chosen in that panel.  The setting is not left on in fldigi_def.xml: the monitor is
+// off at every start.
+static void gui_monitor_button(int on)
+{
+	if (btn_enable_audio_alerts) btn_enable_audio_alerts->value(on);
+}
+
+void anal::set_rx_monitor(bool on)
+{
+#if USE_PORTAUDIO
+	if (!audio_alert) return;
+
+	if (on) {
+		if (progdefaults.enable_audio_alerts) {		// stream already open
+			progdefaults.mon_xcvr_audio = 1;
+			return;
+		}
+		// Never write to the sound card that is being read: the analysis
+		// data must not be disturbed.
+		if (progdefaults.AlertDevice.empty() ||
+		    progdefaults.AlertDevice == progdefaults.PortInDevice) {
+			LOG_WARN("Rx audio monitor not started: choose an output device other than "
+				 "the capture device (%s)", progdefaults.PortInDevice.c_str());
+			return;
+		}
+		progdefaults.mon_xcvr_audio = 1;
+		progdefaults.enable_audio_alerts = 1;
+		if (audio_alert->open()) {
+			LOG_INFO("Rx audio monitor on: %s", progdefaults.AlertDevice.c_str());
+			REQ(gui_monitor_button, 1);
+		} else {
+			progdefaults.enable_audio_alerts = 0;
+			progdefaults.mon_xcvr_audio = 0;
+			LOG_ERROR("Rx audio monitor: could not open %s", progdefaults.AlertDevice.c_str());
+		}
+	} else {
+		// no audio is written to the monitor while it is off
+		progdefaults.mon_xcvr_audio = 0;
+		if (!progdefaults.enable_audio_alerts) return;
+		progdefaults.enable_audio_alerts = 0;
+		audio_alert->close();
+		REQ(gui_monitor_button, 0);
+		LOG_INFO("Rx audio monitor off");
+	}
+#endif
+}
+
 int anal::rx_process(const double *buf, int len)
 {
 	cmplx z, *zp;
 	double fin;
 	int n = 0;
 
-	// Keep the carrier where it was pinned.  If the waterfall was clicked or dragged,
+	check_commands();
+
+	// Keep the carrier where it was pinned (unless unlocked: pinned_carrier is 0).  If the waterfall was clicked or dragged,
 	// set_freq() puts the frequency back and also moves the waterfall marker.  This
 	// is done before the wf_freq test below, so a click does not restart the file.
 	if (pinned_carrier > 0 && fabs(frequency - pinned_carrier) > 0.5)
